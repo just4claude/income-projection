@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>30-Year Income Projection</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      color: #1a1a2e;
+      padding: 24px 20px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #1F4E79;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      text-align: center;
+      font-size: 0.82rem;
+      color: #666;
+      margin-bottom: 20px;
+    }
+
+    /* Controls layout */
+    .controls-wrap {
+      max-width: 1200px;
+      margin: 0 auto 22px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 750px) { .controls-wrap { grid-template-columns: 1fr; } }
+
+    .ctrl-block {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px 20px 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.09);
+    }
+    .ctrl-block.sutter { border-left: 5px solid #1F4E79; }
+    .ctrl-block.kaiser { border-left: 5px solid #ED7D31; }
+    .ctrl-block.global { border-left: 5px solid #70AD47; }
+
+    .ctrl-block h3 {
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .ctrl-block.sutter h3 { color: #1F4E79; }
+    .ctrl-block.kaiser h3 { color: #c05a00; }
+    .ctrl-block.global h3 { color: #3a6e1a; }
+
+    /* Two-column rate row (Kaiser) */
+    .rate-row {
+      display: grid;
+      grid-template-columns: 1fr 24px 1fr;
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 10px;
+    }
+    /* Three-column rate row (Sutter) */
+    .rate-row-3 {
+      display: grid;
+      grid-template-columns: 1fr 20px 1fr 20px 1fr;
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 10px;
+    }
+    .plus-col {
+      font-size: 1.2rem;
+      color: #bbb;
+      font-weight: 700;
+      text-align: center;
+      padding-bottom: 20px;
+    }
+    /* Auto-calc field (read-only appearance) */
+    .field.auto-calc input[type="number"] {
+      background: #fef9ec;
+      border-color: #f0c050;
+      color: #7a5500;
+    }
+    .field.auto-calc input[type="number"]:focus {
+      border-color: #c8980a;
+      box-shadow: 0 0 0 3px rgba(200,152,10,0.13);
+    }
+
+    /* Field base style */
+    .field label {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      margin-bottom: 4px;
+    }
+    .field input[type="number"] {
+      width: 100%;
+      padding: 7px 9px;
+      border: 2px solid #d0dce8;
+      border-radius: 7px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #1F4E79;
+      background: #f5f9ff;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .field input[type="number"]:focus {
+      border-color: #1F4E79;
+      box-shadow: 0 0 0 3px rgba(31,78,121,0.12);
+    }
+    .field .fnote {
+      font-size: 0.63rem;
+      color: #aaa;
+      margin-top: 3px;
+    }
+
+    /* Final rate field (full-width, green) */
+    .field.final-rate input[type="number"] {
+      border-color: #90c060;
+      background: #f2faec;
+      color: #2a6600;
+      font-weight: 700;
+    }
+    .field.final-rate input[type="number"]:focus {
+      border-color: #5a9e30;
+      box-shadow: 0 0 0 3px rgba(90,158,48,0.13);
+    }
+
+    /* Shift count fields */
+    .shift-row {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Global grid */
+    .global-wrap { grid-column: 1 / -1; }
+    .global-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    /* Summary cards */
+    .cards {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 12px 18px;
+      min-width: 155px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,.09);
+      border-top: 4px solid #1F4E79;
+    }
+    .card.green  { border-top-color: #70AD47; }
+    .card.orange { border-top-color: #ED7D31; }
+    .card.teal   { border-top-color: #17BECF; }
+    .card.purple { border-top-color: #9467BD; }
+    .card-label { font-size: 0.66rem; color: #888; text-transform: uppercase; letter-spacing: .04em; }
+    .card-val   { font-size: 1.2rem; font-weight: 700; color: #1F4E79; margin-top: 4px; }
+    .card.green  .card-val { color: #4a8a2a; }
+    .card.orange .card-val { color: #c05a00; }
+    .card.teal   .card-val { color: #0e8a97; }
+    .card.purple .card-val { color: #6a3fa0; }
+
+    /* Chart panels */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      max-width: 1200px;
+      margin: 0 auto 20px;
+    }
+    @media (max-width: 800px) { .chart-grid { grid-template-columns: 1fr; } }
+    .panel, .panel-full {
+      background: #fff;
+      border-radius: 12px;
+      padding: 18px 16px 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.08);
+      min-width: 0;        /* prevent grid items from overflowing their track */
+      overflow: hidden;    /* clip any canvas that overshoots during transition */
+    }
+    .panel-full { max-width: 1200px; margin: 0 auto 18px; }
+    .panel h2, .panel-full h2 {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #1F4E79;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #DAEAF5;
+    }
+    .footnote {
+      text-align: center;
+      font-size: 0.7rem;
+      color: #bbb;
+      max-width: 900px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* Expand / collapse */
+    .panel.expanded { grid-column: 1 / -1; }
+    .panel.hidden   { display: none; }
+    .chart-click-zone { cursor: pointer; }
+    .chart-click-zone:hover h2 { color: #2E74B5; }
+    .expand-hint {
+      font-size: 0.62rem;
+      font-weight: 400;
+      color: #aaa;
+      text-transform: none;
+      letter-spacing: 0;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    /* Annualized data table */
+    .data-table {
+      display: none;
+      margin-top: 16px;
+      overflow-x: auto;
+      border-top: 2px solid #DAEAF5;
+      padding-top: 12px;
+    }
+    .data-table table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    .data-table th {
+      background: #1F4E79;
+      color: #fff;
+      padding: 6px 12px;
+      text-align: right;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .data-table th:first-child { text-align: center; }
+    .data-table td {
+      padding: 5px 12px;
+      border-bottom: 1px solid #eee;
+      text-align: right;
+      color: #333;
+      white-space: nowrap;
+    }
+    .data-table td:first-child {
+      text-align: center;
+      font-weight: 700;
+      color: #1F4E79;
+    }
+    .data-table tr.alt td { background: #f5f9ff; }
+
+    /* Tab navigation */
+    .tab-bar {
+      display: flex;
+      max-width: 1200px;
+      margin: 0 auto 24px;
+      gap: 4px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.09);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: #666;
+      transition: background .18s, color .18s;
+      letter-spacing: .03em;
+    }
+    .tab-btn:hover { background: #f0f4f8; color: #1F4E79; }
+    .tab-btn.active { background: #1F4E79; color: #fff; }
+    .tab-btn.active.ret  { background: #9467BD; }
+    .tab-btn.active.crna { background: #D62728; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Section description text */
+    .ctrl-desc {
+      font-size: 0.74rem;
+      color: #888;
+      margin: -8px 0 12px;
+      line-height: 1.5;
+    }
+
+    /* CRNA callout banner */
+    .crna-callout {
+      max-width: 1200px;
+      margin: 0 auto 22px;
+      background: linear-gradient(135deg, #2a0a0a 0%, #6a0000 100%);
+      border-radius: 12px;
+      padding: 20px 28px;
+      display: flex;
+      gap: 0;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 18px rgba(214,39,40,0.25);
+    }
+    .crna-callout-intro {
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.65);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      font-weight: 600;
+      flex-basis: 100%;
+      margin-bottom: 12px;
+    }
+    .crna-callout-stat {
+      text-align: center;
+      flex: 1;
+      min-width: 140px;
+      padding: 0 12px;
+      border-right: 1px solid rgba(255,255,255,0.12);
+    }
+    .crna-callout-stat:last-child { border-right: none; }
+    .crna-callout-label {
+      font-size: 0.65rem;
+      color: rgba(255,255,255,0.55);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 4px;
+    }
+    .crna-callout-val {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -.01em;
+    }
+
+    /* Hero cards (emphasized) */
+    .card-hero {
+      min-width: 190px;
+      padding: 14px 22px;
+    }
+    .card-hero .card-label { font-size: 0.68rem; }
+    .card-hero .card-val   { font-size: 1.55rem; }
+  </style>
+</head>
+<body>
+
+<h1>30-Year Income Projection</h1>
+<p class="subtitle" id="dynSubtitle">Loading...</p>
+
+<!-- Tab Navigation -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('income',this)">&#128181; Income</button>
+  <button class="tab-btn ret"  onclick="switchTab('retirement',this)">&#128200; Retirement</button>
+  <button class="tab-btn crna" onclick="switchTab('crna',this)">&#127891; CRNA Scenario</button>
+</div>
+
+<!-- ===== INCOME TAB ===== -->
+<div id="tab-income" class="tab-panel active">
+
+<!-- Controls -->
+<div class="controls-wrap">
+
+  <!-- Sutter -->
+  <div class="ctrl-block sutter">
+    <h3>Sutter Health</h3>
+    <p class="ctrl-desc">PM shift compensation breakdown &mdash; base pay, the 25% premium, and shift differential combine into your effective hourly rate.</p>
+    <div class="rate-row-3">
+      <div class="field">
+        <label>Base Pay ($/hr)</label>
+        <input type="number" id="sh_base" value="95.75" min="0" step="0.01" />
+        <div class="fnote">Flat hourly base rate</div>
+      </div>
+      <div class="plus-col">+</div>
+      <div class="field auto-calc">
+        <label>Base x 0.25 ($/hr)</label>
+        <input type="number" id="sh_base_x25" value="23.9375" min="0" step="0.01" />
+        <div class="fnote">Auto-calc: Base &times; 0.25</div>
+      </div>
+      <div class="plus-col">+</div>
+      <div class="field">
+        <label>PM Shift Differential ($/hr)</label>
+        <input type="number" id="sh_diff" value="9.19" min="0" step="0.01" />
+        <div class="fnote">Edit manually as needed</div>
+      </div>
+    </div>
+
+    <div class="field final-rate">
+      <label>Final PM Shift Rate ($/hr) &mdash; drives projection</label>
+      <input type="number" id="sh_rate" value="128.8775" min="0" step="0.01" />
+      <div class="fnote">Auto-fills as Base + (Base x 0.25) + PM Differential &mdash; or type to override</div>
+    </div>
+
+    <div class="shift-row">
+      <div class="field">
+        <label>Shifts / Week</label>
+        <input type="number" id="sh_shifts" value="1" min="0" max="7" step="1" />
+        <div class="fnote">8 hrs/shift &middot; after-tax 77%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kaiser -->
+  <div class="ctrl-block kaiser">
+    <h3>Kaiser Permanente</h3>
+    <p class="ctrl-desc">Base pay plus PM shift differential &mdash; your final rate drives the 4-shift-per-week income projection.</p>
+    <div class="rate-row">
+      <div class="field">
+        <label>Base Pay ($/hr)</label>
+        <input type="number" id="kp_base" value="105.0366" min="0" step="0.01" />
+        <div class="fnote">Flat hourly base rate</div>
+      </div>
+      <div class="plus-col">+</div>
+      <div class="field">
+        <label>PM Shift Differential ($/hr)</label>
+        <input type="number" id="kp_diff" value="9.8727" min="0" step="0.01" />
+        <div class="fnote">PM premium on top of base</div>
+      </div>
+    </div>
+
+    <div class="field final-rate">
+      <label>Final PM Shift Rate ($/hr) &mdash; drives projection</label>
+      <input type="number" id="kp_rate" value="114.9093" min="0" step="0.01" />
+      <div class="fnote">Auto-fills as Base + Differential &mdash; or type to override</div>
+    </div>
+
+    <div class="shift-row">
+      <div class="field">
+        <label>Shifts / Week</label>
+        <input type="number" id="kp_shifts" value="4" min="0" max="7" step="1" />
+        <div class="fnote">8 hrs/shift &middot; after-tax 60%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global assumptions -->
+  <div class="global-wrap">
+    <div class="ctrl-block global">
+      <h3>Global Assumptions</h3>
+      <p class="ctrl-desc">These settings apply across the entire 30-year projection &mdash; wage growth, working weeks, and after-tax rates for both employers.</p>
+      <div class="global-grid">
+        <div class="field">
+          <label>Annual Wage Growth (%)</label>
+          <input type="number" id="growth" value="3" min="0" max="20" step="0.1" />
+          <div class="fnote">Applied to both employers each year</div>
+        </div>
+        <div class="field">
+          <label>Working Weeks / Year</label>
+          <input type="number" id="weeks" value="52" min="1" max="52" step="1" />
+          <div class="fnote">Adjust for vacations or unpaid time</div>
+        </div>
+        <div class="field">
+          <label>Sutter After-Tax Rate (%)</label>
+          <input type="number" id="sh_tax" value="77" min="0" max="100" step="0.1" />
+          <div class="fnote">Net $793.70 / gross $1,030.78</div>
+        </div>
+        <div class="field">
+          <label>Kaiser After-Tax Rate (%)</label>
+          <input type="number" id="kp_tax" value="60" min="0" max="100" step="0.1" />
+          <div class="fnote">Net $2,206.26 / gross $3,677.10</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+</div>
+
+<!-- Income Summary Cards -->
+<div class="cards">
+  <div class="card">
+    <div class="card-label">Year 1 Gross (2026)</div>
+    <div class="card-val" id="c_yr1gross">--</div>
+  </div>
+  <div class="card green">
+    <div class="card-label">Year 1 Net (2026)</div>
+    <div class="card-val" id="c_yr1net">--</div>
+  </div>
+  <div class="card orange">
+    <div class="card-label">Year 30 Gross (2055)</div>
+    <div class="card-val" id="c_yr30gross">--</div>
+  </div>
+  <div class="card teal">
+    <div class="card-label">Year 30 Net (2055)</div>
+    <div class="card-val" id="c_yr30net">--</div>
+  </div>
+  <div class="card purple">
+    <div class="card-label">30-Year Net Total</div>
+    <div class="card-val" id="c_cumnet">--</div>
+  </div>
+</div>
+
+<!-- Income Line Chart (full width) -->
+<div class="chart-grid" id="grid-income" style="margin-bottom:18px;">
+  <div class="panel" id="panel-line">
+    <div class="chart-click-zone" onclick="toggleExpand('panel-line','tbl-line','grid-income')">
+      <h2>Line Chart &mdash; Total Gross vs. Net Income (2026&ndash;2055)<span class="expand-hint" id="hint-line">&#9654; click to expand</span></h2>
+      <canvas id="lineChart" height="300"></canvas>
+    </div>
+    <div id="tbl-line" class="data-table"></div>
+  </div>
+</div>
+
+<!-- Income Bar Charts -->
+<div class="chart-grid" id="grid-bar">
+  <div class="panel" id="panel-gross">
+    <div class="chart-click-zone" onclick="toggleExpand('panel-gross','tbl-gross','grid-bar')">
+      <h2>Bar Chart &mdash; Annual Gross Income by Source<span class="expand-hint" id="hint-gross">&#9654; click to expand</span></h2>
+      <canvas id="barGross" height="230"></canvas>
+    </div>
+    <div id="tbl-gross" class="data-table"></div>
+  </div>
+  <div class="panel" id="panel-net">
+    <div class="chart-click-zone" onclick="toggleExpand('panel-net','tbl-net','grid-bar')">
+      <h2>Bar Chart &mdash; Annual Net Income by Source<span class="expand-hint" id="hint-net">&#9654; click to expand</span></h2>
+      <canvas id="barNet" height="230"></canvas>
+    </div>
+    <div id="tbl-net" class="data-table"></div>
+  </div>
+</div>
+
+<p class="footnote">
+  Rates from California Numbers.xlsx. Annual wage growth applies to Base Pay only &mdash; PM Shift Differential stays fixed each year.
+</p>
+
+</div><!-- end tab-income -->
+
+<!-- ===== RETIREMENT TAB ===== -->
+<div id="tab-retirement" class="tab-panel">
+
+  <div style="max-width:1200px;margin:0 auto 22px;">
+    <div class="ctrl-block" style="border-left:5px solid #9467BD;">
+      <h3 style="color:#6a3fa0;">Retirement Savings Assumptions</h3>
+      <p class="ctrl-desc">Configure your 401(k) and Roth IRA contribution limits, expected investment return, and how quickly IRS limits grow over time.</p>
+      <div class="global-grid">
+        <div class="field">
+          <label>401(k) Max Contribution ($/yr)</label>
+          <input type="number" id="k401_max" value="23500" min="0" step="100" />
+          <div class="fnote">2026 IRS federal limit (employee only)</div>
+        </div>
+        <div class="field">
+          <label>Roth IRA Max Contribution ($/yr)</label>
+          <input type="number" id="roth_max" value="7000" min="0" step="100" />
+          <div class="fnote">2026 IRS federal limit (under age 50)</div>
+        </div>
+        <div class="field">
+          <label>Annual Investment Return (%)</label>
+          <input type="number" id="ret_return" value="7" min="0" max="20" step="0.1" />
+          <div class="fnote">Avg. diversified portfolio return</div>
+        </div>
+        <div class="field">
+          <label>Contribution Limit Growth (%/yr)</label>
+          <input type="number" id="ret_growth" value="2" min="0" max="10" step="0.1" />
+          <div class="fnote">IRS limits typically rise with inflation</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Retirement Summary Cards -->
+  <div class="cards">
+    <div class="card" style="border-top-color:#9467BD;">
+      <div class="card-label">401(k) Balance at Year 30</div>
+      <div class="card-val" id="c_k401_bal" style="color:#6a3fa0;">--</div>
+    </div>
+    <div class="card" style="border-top-color:#E377C2;">
+      <div class="card-label">Roth IRA Balance at Year 30</div>
+      <div class="card-val" id="c_roth_bal" style="color:#a0307a;">--</div>
+    </div>
+    <div class="card" style="border-top-color:#2CA02C;">
+      <div class="card-label">Combined Retirement at Year 30</div>
+      <div class="card-val" id="c_ret_total" style="color:#1a6e1a;">--</div>
+    </div>
+    <div class="card" style="border-top-color:#8C564B;">
+      <div class="card-label">Total Contributions (30 yr)</div>
+      <div class="card-val" id="c_ret_contrib" style="color:#5a3020;">--</div>
+    </div>
+  </div>
+
+  <!-- Retirement Chart (full width) -->
+  <div class="chart-grid" id="grid-ret">
+    <div class="panel" id="panel-ret">
+      <div class="chart-click-zone" onclick="toggleExpand('panel-ret','tbl-ret','grid-ret')">
+        <h2>Retirement Savings Growth &mdash; 401(k) &amp; Roth IRA (2026&ndash;2055)<span class="expand-hint" id="hint-ret">&#9654; click to expand</span></h2>
+        <canvas id="retChart" height="280"></canvas>
+      </div>
+      <div id="tbl-ret" class="data-table"></div>
+    </div>
+  </div>
+
+  <p class="footnote">
+    Retirement balances assume contributions made at start of each year, compounded annually at the stated return rate. IRS limits grow at the stated inflation rate. Contributions shown as a reference line (no investment return applied).
+  </p>
+
+</div><!-- end tab-retirement -->
+
+<!-- ===== CRNA TAB ===== -->
+<div id="tab-crna" class="tab-panel">
+
+  <!-- CRNA Callout Banner -->
+  <div class="crna-callout">
+    <div class="crna-callout-intro">At your current assumptions &mdash;</div>
+    <div class="crna-callout-stat">
+      <div class="crna-callout-label">Break-Even Year</div>
+      <div class="crna-callout-val" id="callout-breakeven">--</div>
+    </div>
+    <div class="crna-callout-stat">
+      <div class="crna-callout-label">30-Year Lifetime Gain</div>
+      <div class="crna-callout-val" id="callout-lifegain">--</div>
+    </div>
+    <div class="crna-callout-stat">
+      <div class="crna-callout-label">Opportunity Cost</div>
+      <div class="crna-callout-val" id="callout-opcost">--</div>
+    </div>
+  </div>
+
+  <!-- CRNA Controls -->
+  <div style="max-width:1200px;margin:0 auto 22px;">
+    <div class="ctrl-block" style="border-left:5px solid #D62728;">
+      <h3 style="color:#a00000;">CRNA Program &mdash; Opportunity Cost Scenario</h3>
+      <p class="ctrl-desc">Model the full financial trade-off of pursuing CRNA school &mdash; tuition, lost income, debt repayment, and projected post-graduation salary range.</p>
+      <div class="global-grid">
+        <div class="field">
+          <label>School Start Year</label>
+          <input type="number" id="crna_start" value="2027" min="2026" max="2050" step="1" />
+          <div class="fnote">First year with no nursing income</div>
+        </div>
+        <div class="field">
+          <label>Program Duration (years)</label>
+          <input type="number" id="crna_duration" value="3" min="1" max="6" step="1" />
+          <div class="fnote">Typically 2.5 to 3.5 years</div>
+        </div>
+        <div class="field">
+          <label>Total Tuition Cost ($)</label>
+          <input type="number" id="crna_tuition" value="160000" min="0" step="1000" />
+          <div class="fnote">Spread evenly across school years</div>
+        </div>
+        <div class="field">
+          <label>CRNA Salary &mdash; Base Scenario ($/yr)</label>
+          <input type="number" id="crna_salary" value="227000" min="0" step="1000" />
+          <div class="fnote">Base/mid expected gross on graduation day</div>
+        </div>
+        <div class="field" style="border-left:3px solid #FF7F0E;padding-left:8px;">
+          <label>CRNA Salary &mdash; Low Scenario ($/yr)</label>
+          <input type="number" id="crna_salary_low" value="180000" min="0" step="1000" style="border-color:#FF7F0E;" />
+          <div class="fnote">Low-end salary for range comparison</div>
+        </div>
+        <div class="field" style="border-left:3px solid #9467BD;padding-left:8px;">
+          <label>CRNA Salary &mdash; High Scenario ($/yr)</label>
+          <input type="number" id="crna_salary_high" value="280000" min="0" step="1000" style="border-color:#9467BD;" />
+          <div class="fnote">High-end salary for range comparison</div>
+        </div>
+        <div class="field">
+          <label>CRNA After-Tax Rate (%)</label>
+          <input type="number" id="crna_tax" value="62" min="0" max="100" step="0.1" />
+          <div class="fnote">CA CRNA income is in a higher bracket</div>
+        </div>
+        <div class="field">
+          <label>Living Expense Debt During School ($)</label>
+          <input type="number" id="crna_living_debt" value="360000" min="0" step="1000" />
+          <div class="fnote">Total borrowed to cover living costs while in school</div>
+        </div>
+        <div class="field">
+          <label>Living Debt Interest Rate (%)</label>
+          <input type="number" id="crna_loan_rate" value="6.5" min="0" max="20" step="0.1" />
+          <div class="fnote">Annual interest rate on living expense loan</div>
+        </div>
+        <div class="field">
+          <label>Loan Repayment Period (years)</label>
+          <input type="number" id="crna_loan_years" value="10" min="1" max="30" step="1" />
+          <div class="fnote">Payments begin the year you graduate</div>
+        </div>
+        <div class="field" style="border-left:3px solid #17BECF;padding-left:8px;">
+          <label>Moonlighting Gross Income ($/yr)</label>
+          <input type="number" id="crna_moonlight" value="50000" min="0" step="1000" style="border-color:#17BECF;" />
+          <div class="fnote">Extra CRNA shifts post-graduation, grows with wage growth</div>
+        </div>
+        <div class="field" style="border-left:3px solid #17BECF;padding-left:8px;">
+          <label>Moonlighting After-Tax Rate (%)</label>
+          <input type="number" id="crna_moonlight_tax" value="55" min="0" max="100" step="0.1" style="border-color:#17BECF;" />
+          <div class="fnote">Moonlighting often hits a higher marginal bracket</div>
+        </div>
+        <div class="field" style="border-left:3px solid #17BECF;padding-left:8px;">
+          <label>Moonlighting Duration (years post-grad)</label>
+          <input type="number" id="crna_moonlight_years" value="10" min="1" max="30" step="1" style="border-color:#17BECF;" />
+          <div class="fnote">Stop moonlighting after this many years post-graduation</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CRNA Summary Cards -->
+  <div class="cards">
+    <div class="card" style="border-top-color:#D62728;">
+      <div class="card-label">Opportunity Cost (Lost Income + Tuition)</div>
+      <div class="card-val" id="c_crna_opcost" style="color:#a00000;">--</div>
+    </div>
+    <div class="card card-hero" style="border-top-color:#FF7F0E;border-top-width:6px;">
+      <div class="card-label">Break-Even Year</div>
+      <div class="card-val" id="c_crna_breakeven" style="color:#b05000;">--</div>
+    </div>
+    <div class="card card-hero" style="border-top-color:#2CA02C;border-top-width:6px;">
+      <div class="card-label">30-Year Lifetime Gain (CRNA vs Status Quo)</div>
+      <div class="card-val" id="c_crna_lifegain" style="color:#1a6e1a;">--</div>
+    </div>
+    <div class="card" style="border-top-color:#9467BD;">
+      <div class="card-label">CRNA Net Income at Year 30</div>
+      <div class="card-val" id="c_crna_yr30" style="color:#6a3fa0;">--</div>
+    </div>
+    <div class="card" style="border-top-color:#8C564B;">
+      <div class="card-label">Living Debt Annual Payment</div>
+      <div class="card-val" id="c_crna_loanpmt" style="color:#5a3020;">--</div>
+    </div>
+    <div class="card" style="border-top-color:#D62728;">
+      <div class="card-label">Total Loan Cost (Principal + Interest)</div>
+      <div class="card-val" id="c_crna_loantotal" style="color:#a00000;">--</div>
+    </div>
+    <div class="card" style="border-top-color:#17BECF;">
+      <div class="card-label">Moonlighting Net (Year 1 Post-Grad)</div>
+      <div class="card-val" id="c_crna_moonlight" style="color:#0e8a97;">--</div>
+    </div>
+  </div>
+
+  <!-- CRNA Charts -->
+  <div class="chart-grid" id="grid-crna" style="margin-top:4px;">
+    <div class="panel" id="panel-crna-annual">
+      <div class="chart-click-zone" onclick="toggleExpand('panel-crna-annual','tbl-crna-annual','grid-crna')">
+        <h2>Annual Income: CRNA Path vs. Status Quo<span class="expand-hint" id="hint-crna-annual">&#9654; click to expand</span></h2>
+        <canvas id="crnaAnnualChart" height="230"></canvas>
+      </div>
+      <div id="tbl-crna-annual" class="data-table"></div>
+    </div>
+    <div class="panel" id="panel-crna-cumul">
+      <div class="chart-click-zone" onclick="toggleExpand('panel-crna-cumul','tbl-crna-cumul','grid-crna')">
+        <h2>Cumulative Net Earnings: CRNA vs. Status Quo (Break-Even)<span class="expand-hint" id="hint-crna-cumul">&#9654; click to expand</span></h2>
+        <canvas id="crnaCumulChart" height="230"></canvas>
+      </div>
+      <div id="tbl-crna-cumul" class="data-table"></div>
+    </div>
+  </div>
+
+  <p class="footnote">
+    CRNA scenario assumes tuition spread evenly over program years; living debt amortized via standard PMT formula. Wage growth applied to base salary only. Moonlighting grows with same wage growth rate.
+  </p>
+
+</div><!-- end tab-crna -->
+
+<script>
+var YEARS      = 30;
+var START_YEAR = 2026;
+var HRS        = 8;
+var yearLabels = [];
+for (var y = 0; y < YEARS; y++) { yearLabels.push(START_YEAR + y); }
+
+function fmt(v) { return '$' + Math.round(v).toLocaleString(); }
+function fmtK(v) { return '$' + (Math.round(v) / 1000).toFixed(0) + 'K'; }
+function getVal(id) { return parseFloat(document.getElementById(id).value) || 0; }
+
+/* Auto-calc Final PM Rate from Base + Diff (Kaiser: 2-field) */
+function wireRate(baseId, diffId, finalId) {
+  function recalcFinal() {
+    var result = (getVal(baseId) + getVal(diffId)).toFixed(4);
+    document.getElementById(finalId).value = result;
+    refresh();
+  }
+  document.getElementById(baseId).addEventListener('input', recalcFinal);
+  document.getElementById(diffId).addEventListener('input', recalcFinal);
+  document.getElementById(finalId).addEventListener('input', refresh);
+}
+
+/* Auto-calc for Sutter: Base + (Base x 0.25) + PM Diff */
+function wireSutterRate() {
+  function recalcX25() {
+    var base = getVal('sh_base');
+    document.getElementById('sh_base_x25').value = (base * 0.25).toFixed(4);
+    recalcSutterFinal();
+  }
+  function recalcSutterFinal() {
+    var result = (getVal('sh_base') + getVal('sh_base_x25') + getVal('sh_diff')).toFixed(4);
+    document.getElementById('sh_rate').value = result;
+    refresh();
+  }
+  document.getElementById('sh_base').addEventListener('input', recalcX25);
+  document.getElementById('sh_base_x25').addEventListener('input', recalcSutterFinal);
+  document.getElementById('sh_diff').addEventListener('input', recalcSutterFinal);
+  document.getElementById('sh_rate').addEventListener('input', refresh);
+}
+
+/* Compute projection arrays.
+   Growth applies to BASE PAY only.
+   PM Shift Differential and Base x0.25 adder stay fixed in dollar terms each year. */
+function compute() {
+  var shBase   = getVal('sh_base');
+  var shDiff   = getVal('sh_diff');
+  var shShifts = getVal('sh_shifts');
+  var kpBase   = getVal('kp_base');
+  var kpDiff   = getVal('kp_diff');
+  var kpShifts = getVal('kp_shifts');
+  var growth   = getVal('growth') / 100;
+  var weeks    = getVal('weeks');
+  var shTax    = getVal('sh_tax') / 100;
+  var kpTax    = getVal('kp_tax') / 100;
+
+  var gs=[], gk=[], tg=[], ns=[], nk=[], tn=[];
+  for (var i = 0; i < YEARS; i++) {
+    var m = Math.pow(1 + growth, i);
+
+    /* Sutter: grown base + grown base x0.25 + fixed PM diff */
+    var shGrownBase = shBase * m;
+    var shEffRate   = shGrownBase + (shGrownBase * 0.25) + shDiff;
+    var shG         = shEffRate * HRS * shShifts * weeks;
+
+    /* Kaiser: grown base + fixed PM diff */
+    var kpGrownBase = kpBase * m;
+    var kpEffRate   = kpGrownBase + kpDiff;
+    var kpG         = kpEffRate * HRS * kpShifts * weeks;
+
+    gs.push(Math.round(shG));
+    gk.push(Math.round(kpG));
+    tg.push(Math.round(shG + kpG));
+    ns.push(Math.round(shG * shTax));
+    nk.push(Math.round(kpG * kpTax));
+    tn.push(Math.round(shG * shTax + kpG * kpTax));
+  }
+  /* Retirement savings: contributions grow with IRS limit growth rate,
+     balance compounds at the investment return rate each year. */
+  var k401Base   = getVal('k401_max');
+  var rothBase   = getVal('roth_max');
+  var retRet     = getVal('ret_return') / 100;
+  var retGrow    = getVal('ret_growth') / 100;
+  var k401Bal = 0, rothBal = 0;
+  var k401Cum=[], rothCum=[], retTot=[], retContribCum=[];
+  var totalContrib = 0;
+  for (var j = 0; j < YEARS; j++) {
+    var k401Contrib = k401Base * Math.pow(1 + retGrow, j);
+    var rothContrib = rothBase * Math.pow(1 + retGrow, j);
+    k401Bal  = k401Bal  * (1 + retRet) + k401Contrib;
+    rothBal  = rothBal  * (1 + retRet) + rothContrib;
+    totalContrib += k401Contrib + rothContrib;
+    k401Cum.push(Math.round(k401Bal));
+    rothCum.push(Math.round(rothBal));
+    retTot.push(Math.round(k401Bal + rothBal));
+    retContribCum.push(Math.round(totalContrib));
+  }
+
+  /* CRNA opportunity cost scenario */
+  var crnaStart    = getVal('crna_start');
+  var crnaDur      = Math.max(1, getVal('crna_duration'));
+  var crnaTuition  = getVal('crna_tuition');
+  var crnaSalary   = getVal('crna_salary');
+  var crnaTaxRate  = getVal('crna_tax') / 100;
+  var tuitionPerYr = crnaTuition / crnaDur;
+  var schoolStartI = crnaStart - START_YEAR;
+  var schoolEndI   = schoolStartI + crnaDur;
+
+  /* Moonlighting income (post-graduation only, grows with wage growth) */
+  var moonlightGross  = getVal('crna_moonlight');
+  var moonlightTax    = getVal('crna_moonlight_tax') / 100;
+  var moonlightYears  = Math.max(1, getVal('crna_moonlight_years'));
+  var moonlightEndI   = schoolEndI + moonlightYears;
+
+  /* Living expense debt: standard amortization (PMT formula) */
+  var livingDebt  = getVal('crna_living_debt');
+  var loanRate    = getVal('crna_loan_rate') / 100;
+  var loanYears   = Math.max(1, getVal('crna_loan_years'));
+  var annualLoanPmt = 0;
+  if (livingDebt > 0) {
+    if (loanRate > 0) {
+      annualLoanPmt = livingDebt * (loanRate * Math.pow(1 + loanRate, loanYears))
+                      / (Math.pow(1 + loanRate, loanYears) - 1);
+    } else {
+      annualLoanPmt = livingDebt / loanYears;   /* 0% interest: simple division */
+    }
+  }
+  var totalLoanCost = annualLoanPmt * loanYears;
+  var loanRepayEnd  = schoolEndI + loanYears;
+
+  /* Helper: compute CRNA scenario for any starting salary */
+  function runCRNA(salary) {
+    var ann = [], sqC = [], crnaC = [];
+    var sq = 0, crna = 0, beYear = null, oc = 0;
+    for (var c = 0; c < YEARS; c++) {
+      var a;
+      if (c < schoolStartI) {
+        a = tn[c];
+      } else if (c < schoolEndI) {
+        a = -tuitionPerYr;
+        oc += tn[c] + tuitionPerYr;
+      } else {
+        var yo = c - schoolEndI;
+        a = salary * Math.pow(1 + growth, yo) * crnaTaxRate;
+        if (c < loanRepayEnd) { a -= annualLoanPmt; }
+        if (c < moonlightEndI) {
+          a += moonlightGross * Math.pow(1 + growth, yo) * moonlightTax;
+        }
+      }
+      ann.push(Math.round(a));
+      sq += tn[c]; crna += a;
+      sqC.push(Math.round(sq));
+      crnaC.push(Math.round(crna));
+      if (beYear === null && c >= schoolEndI && crna >= sq) { beYear = START_YEAR + c; }
+    }
+    return { annual:ann, sqCumNet:sqC, crnaCumNet:crnaC,
+             breakEvenYear:beYear, opCost:Math.round(oc) };
+  }
+
+  var crnaSalaryLow  = getVal('crna_salary_low');
+  var crnaSalaryHigh = getVal('crna_salary_high');
+  var baseS = runCRNA(crnaSalary);
+  var lowS  = runCRNA(crnaSalaryLow);
+  var highS = runCRNA(crnaSalaryHigh);
+
+  return { gs:gs, gk:gk, tg:tg, ns:ns, nk:nk, tn:tn,
+           shShifts:shShifts, kpShifts:kpShifts,
+           k401Cum:k401Cum, rothCum:rothCum, retTot:retTot,
+           retContribCum:retContribCum,
+           crnaAnnual:baseS.annual, sqCumNet:baseS.sqCumNet, crnaCumNet:baseS.crnaCumNet,
+           crnaAnnualLow:lowS.annual,   crnaCumNetLow:lowS.crnaCumNet,
+           crnaAnnualHigh:highS.annual, crnaCumNetHigh:highS.crnaCumNet,
+           breakEvenYear:baseS.breakEvenYear,
+           breakEvenLow:lowS.breakEvenYear, breakEvenHigh:highS.breakEvenYear,
+           opCost:baseS.opCost,
+           crnaLifeGain:Math.round(baseS.crnaCumNet[YEARS-1] - baseS.sqCumNet[YEARS-1]),
+           crnaYr30:baseS.annual[YEARS-1],
+           annualLoanPmt:Math.round(annualLoanPmt),
+           totalLoanCost:Math.round(totalLoanCost),
+           moonlightYr1Net:Math.round(moonlightGross * moonlightTax) };
+}
+
+/* Build charts */
+var init = compute();
+
+var tooltipDollar = {
+  callbacks: {
+    label: function(ctx) { return '  ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y); }
+  }
+};
+var tooltipTotal = {
+  callbacks: {
+    label: function(ctx) { return '  ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y); },
+    footer: function(items) {
+      var sum = 0;
+      items.forEach(function(i) { sum += i.parsed.y; });
+      return '  Total: ' + fmt(sum);
+    }
+  }
+};
+
+var lineChart = new Chart(document.getElementById('lineChart'), {
+  type: 'line',
+  data: {
+    labels: yearLabels,
+    datasets: [
+      { label: 'Total Gross Income', data: init.tg,
+        borderColor: '#1F4E79', backgroundColor: 'rgba(31,78,121,0.07)',
+        borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, fill: true, tension: 0.3 },
+      { label: 'Total Net Income', data: init.tn,
+        borderColor: '#70AD47', backgroundColor: 'rgba(112,173,71,0.07)',
+        borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, fill: true, tension: 0.3 }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    animation: { duration: 300 },
+    scales: {
+      x: { grid: { color: '#eee' }, ticks: { maxTicksLimit: 15, font: { size: 11 } } },
+      y: { grid: { color: '#eee' },
+           ticks: { font: { size: 11 }, callback: function(v) { return fmtK(v); } },
+           title: { display: true, text: 'Annual Income (USD)', font: { size: 11 } } }
+    },
+    plugins: {
+      legend: { position: 'top', labels: { font: { size: 11 }, padding: 16 } },
+      tooltip: tooltipDollar
+    }
+  }
+});
+
+var barGrossChart = new Chart(document.getElementById('barGross'), {
+  type: 'bar',
+  data: {
+    labels: yearLabels,
+    datasets: [
+      { label: 'Sutter Gross', data: init.gs, backgroundColor: 'rgba(31,78,121,0.85)', borderRadius: 2 },
+      { label: 'Kaiser Gross', data: init.gk, backgroundColor: 'rgba(237,125,49,0.85)', borderRadius: 2 }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    animation: { duration: 300 },
+    scales: {
+      x: { stacked: true, grid: { display: false }, ticks: { maxTicksLimit: 10, font: { size: 10 } } },
+      y: { stacked: true, grid: { color: '#eee' },
+           ticks: { font: { size: 10 }, callback: function(v) { return fmtK(v); } } }
+    },
+    plugins: {
+      legend: { position: 'top', labels: { font: { size: 10 }, padding: 12 } },
+      tooltip: tooltipTotal
+    }
+  }
+});
+
+var barNetChart = new Chart(document.getElementById('barNet'), {
+  type: 'bar',
+  data: {
+    labels: yearLabels,
+    datasets: [
+      { label: 'Sutter Net', data: init.ns, backgroundColor: 'rgba(23,190,207,0.85)', borderRadius: 2 },
+      { label: 'Kaiser Net', data: init.nk, backgroundColor: 'rgba(112,173,71,0.85)', borderRadius: 2 }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    animation: { duration: 300 },
+    scales: {
+      x: { stacked: true, grid: { display: false }, ticks: { maxTicksLimit: 10, font: { size: 10 } } },
+      y: { stacked: true, grid: { color: '#eee' },
+           ticks: { font: { size: 10 }, callback: function(v) { return fmtK(v); } } }
+    },
+    plugins: {
+      legend: { position: 'top', labels: { font: { size: 10 }, padding: 12 } },
+      tooltip: {
+        callbacks: {
+          label: function(ctx) { return '  ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y); },
+          footer: function(items) {
+            var sum = 0;
+            items.forEach(function(i) { sum += i.parsed.y; });
+            return '  Total Net: ' + fmt(sum);
+          }
+        }
+      }
+    }
+  }
+});
+
+var retChart = new Chart(document.getElementById('retChart'), {
+  type: 'line',
+  data: {
+    labels: yearLabels,
+    datasets: [
+      { label: '401(k) Balance', data: init.k401Cum,
+        borderColor: '#9467BD', backgroundColor: 'rgba(148,103,189,0.07)',
+        borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, fill: true, tension: 0.3 },
+      { label: 'Roth IRA Balance', data: init.rothCum,
+        borderColor: '#E377C2', backgroundColor: 'rgba(227,119,194,0.07)',
+        borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, fill: true, tension: 0.3 },
+      { label: 'Combined Retirement', data: init.retTot,
+        borderColor: '#2CA02C', backgroundColor: 'rgba(44,160,44,0.07)',
+        borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6,
+        borderDash: [5, 3], fill: false, tension: 0.3 },
+      { label: 'Total Contributions', data: init.retContribCum,
+        borderColor: '#8C564B', backgroundColor: 'rgba(0,0,0,0)',
+        borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 5,
+        borderDash: [3, 3], fill: false, tension: 0.3 }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    animation: { duration: 300 },
+    scales: {
+      x: { grid: { color: '#eee' }, ticks: { maxTicksLimit: 15, font: { size: 11 } } },
+      y: { grid: { color: '#eee' },
+           ticks: { font: { size: 11 }, callback: function(v) { return fmtK(v); } },
+           title: { display: true, text: 'Portfolio Balance (USD)', font: { size: 11 } } }
+    },
+    plugins: {
+      legend: { position: 'top', labels: { font: { size: 10 }, padding: 12 } },
+      tooltip: { callbacks: {
+        label: function(ctx) { return '  ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y); }
+      }}
+    }
+  }
+});
+
+var crnaAnnualChart = new Chart(document.getElementById('crnaAnnualChart'), {
+  type: 'bar',
+  data: {
+    labels: yearLabels,
+    datasets: [
+      { label: 'Status Quo Net Income', data: init.tn,
+        type: 'bar', backgroundColor: 'rgba(31,78,121,0.75)', borderRadius: 2, order: 2 },
+      { label: 'CRNA Base Net Income', data: init.crnaAnnual,
+        type: 'bar',
+        backgroundColor: init.crnaAnnual.map(function(v){ return v < 0 ? 'rgba(214,39,40,0.75)' : 'rgba(44,160,44,0.75)'; }),
+        borderRadius: 2, order: 2 },
+      { label: 'CRNA Low Scenario', data: init.crnaAnnualLow,
+        type: 'line', borderColor: '#FF7F0E', backgroundColor: 'rgba(0,0,0,0)',
+        borderWidth: 2.5, borderDash: [6,3], pointRadius: 0, pointHoverRadius: 5,
+        tension: 0.3, order: 1 },
+      { label: 'CRNA High Scenario', data: init.crnaAnnualHigh,
+        type: 'line', borderColor: '#9467BD', backgroundColor: 'rgba(0,0,0,0)',
+        borderWidth: 2.5, borderDash: [6,3], pointRadius: 0, pointHoverRadius: 5,
+        tension: 0.3, order: 1 }
+    ]
+  },
+  options: {
+    responsive: true, interaction: { mode: 'index', intersect: false },
+    animation: { duration: 300 },
+    scales: {
+      x: { grid: { display: false }, ticks: { maxTicksLimit: 10, font: { size: 10 } } },
+      y: { grid: { color: '#eee' },
+           ticks: { font: { size: 10 }, callback: function(v){ return fmtK(v); } },
+           title: { display: true, text: 'Annual Net Income (USD)', font: { size: 10 } } }
+    },
+    plugins: {
+      legend: { position: 'top', labels: { font: { size: 10 }, padding: 12 } },
+      tooltip: { callbacks: {
+        label: function(ctx){ return '  ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y); }
+      }}
+    }
+  }
+});
+
+var crnaCumulChart = new Chart(document.getElementById('crnaCumulChart'), {
+  type: 'line',
+  data: {
+    labels: yearLabels,
+    datasets: [
+      { label: 'Status Quo Cumulative Net', data: init.sqCumNet,
+        borderColor: '#1F4E79', backgroundColor: 'rgba(31,78,121,0.06)',
+        borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, fill: true, tension: 0.3 },
+      { label: 'CRNA Base Cumulative', data: init.crnaCumNet,
+        borderColor: '#D62728', backgroundColor: 'rgba(214,39,40,0.06)',
+        borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, fill: true, tension: 0.3 },
+      { label: 'CRNA Low Cumulative', data: init.crnaCumNetLow,
+        borderColor: '#FF7F0E', backgroundColor: 'rgba(0,0,0,0)',
+        borderWidth: 2, borderDash: [6,3], pointRadius: 0, pointHoverRadius: 5, tension: 0.3 },
+      { label: 'CRNA High Cumulative', data: init.crnaCumNetHigh,
+        borderColor: '#9467BD', backgroundColor: 'rgba(0,0,0,0)',
+        borderWidth: 2, borderDash: [6,3], pointRadius: 0, pointHoverRadius: 5, tension: 0.3 }
+    ]
+  },
+  options: {
+    responsive: true, interaction: { mode: 'index', intersect: false },
+    animation: { duration: 300 },
+    scales: {
+      x: { grid: { color: '#eee' }, ticks: { maxTicksLimit: 15, font: { size: 11 } } },
+      y: { grid: { color: '#eee' },
+           ticks: { font: { size: 11 }, callback: function(v){ return fmtK(v); } },
+           title: { display: true, text: 'Cumulative Net Earnings (USD)', font: { size: 11 } } }
+    },
+    plugins: {
+      legend: { position: 'top', labels: { font: { size: 11 }, padding: 16 } },
+      tooltip: { callbacks: {
+        label: function(ctx){ return '  ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y); },
+        footer: function(items){
+          var sq = null;
+          items.forEach(function(it){ if (it.datasetIndex === 0) { sq = it.parsed.y; } });
+          if (sq === null) return '';
+          var lines = [];
+          items.forEach(function(it){
+            if (it.datasetIndex === 0) return;
+            var diff = it.parsed.y - sq;
+            var sign = diff >= 0 ? '+' : '';
+            lines.push('  ' + it.dataset.label.replace(' Cumulative','') + ' adv: ' + sign + fmt(diff));
+          });
+          return lines;
+        }
+      }}
+    }
+  }
+});
+
+/* Refresh all on any input change */
+function refresh() {
+  var d = compute();
+
+  lineChart.data.datasets[0].data = d.tg;
+  lineChart.data.datasets[1].data = d.tn;
+  lineChart.update();
+
+  retChart.data.datasets[0].data = d.k401Cum;
+  retChart.data.datasets[1].data = d.rothCum;
+  retChart.data.datasets[2].data = d.retTot;
+  retChart.data.datasets[3].data = d.retContribCum;
+  retChart.update();
+
+  barGrossChart.data.datasets[0].data = d.gs;
+  barGrossChart.data.datasets[1].data = d.gk;
+  barGrossChart.update();
+
+  barNetChart.data.datasets[0].data = d.ns;
+  barNetChart.data.datasets[1].data = d.nk;
+  barNetChart.update();
+
+  document.getElementById('c_yr1gross').textContent  = fmt(d.tg[0]);
+  document.getElementById('c_yr1net').textContent    = fmt(d.tn[0]);
+  document.getElementById('c_yr30gross').textContent = fmt(d.tg[29]);
+  document.getElementById('c_yr30net').textContent   = fmt(d.tn[29]);
+  var cumNet = 0;
+  d.tn.forEach(function(v) { cumNet += v; });
+  document.getElementById('c_cumnet').textContent = fmt(cumNet);
+
+  document.getElementById('c_k401_bal').textContent   = fmt(d.k401Cum[29]);
+  document.getElementById('c_roth_bal').textContent   = fmt(d.rothCum[29]);
+  document.getElementById('c_ret_total').textContent  = fmt(d.retTot[29]);
+  document.getElementById('c_ret_contrib').textContent = fmt(d.retContribCum[29]);
+
+  /* CRNA charts */
+  crnaAnnualChart.data.datasets[0].data = d.tn;
+  crnaAnnualChart.data.datasets[1].data = d.crnaAnnual;
+  crnaAnnualChart.data.datasets[1].backgroundColor = d.crnaAnnual.map(function(v){
+    return v < 0 ? 'rgba(214,39,40,0.75)' : 'rgba(44,160,44,0.75)';
+  });
+  crnaAnnualChart.data.datasets[2].data = d.crnaAnnualLow;
+  crnaAnnualChart.data.datasets[3].data = d.crnaAnnualHigh;
+  crnaAnnualChart.update();
+
+  crnaCumulChart.data.datasets[0].data = d.sqCumNet;
+  crnaCumulChart.data.datasets[1].data = d.crnaCumNet;
+  crnaCumulChart.data.datasets[2].data = d.crnaCumNetLow;
+  crnaCumulChart.data.datasets[3].data = d.crnaCumNetHigh;
+  crnaCumulChart.update();
+
+  /* CRNA callout banner */
+  var beVal = d.breakEvenYear ? d.breakEvenYear : 'Never';
+  document.getElementById('callout-breakeven').textContent = beVal;
+  var gainSign = d.crnaLifeGain >= 0 ? '+' : '';
+  document.getElementById('callout-lifegain').textContent = gainSign + fmt(d.crnaLifeGain);
+  document.getElementById('callout-opcost').textContent   = fmt(d.opCost);
+
+  /* CRNA summary cards */
+  document.getElementById('c_crna_opcost').textContent   = fmt(d.opCost);
+  document.getElementById('c_crna_breakeven').textContent = beVal;
+  var gainEl = document.getElementById('c_crna_lifegain');
+  gainEl.textContent = gainSign + fmt(d.crnaLifeGain);
+  gainEl.style.color = d.crnaLifeGain >= 0 ? '#1a6e1a' : '#a00000';
+  document.getElementById('c_crna_yr30').textContent     = fmt(d.crnaYr30);
+  document.getElementById('c_crna_loanpmt').textContent   = fmt(d.annualLoanPmt) + '/yr';
+  document.getElementById('c_crna_loantotal').textContent = fmt(d.totalLoanCost);
+  document.getElementById('c_crna_moonlight').textContent = fmt(d.moonlightYr1Net) + '/yr';
+
+  /* Rebuild any open tables so they stay in sync */
+  ['tbl-line','tbl-ret','tbl-gross','tbl-net'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && el.style.display === 'block') { buildTable(id); }
+  });
+
+  var shF = parseFloat(getVal('sh_rate')).toFixed(2);
+  var kpF = parseFloat(getVal('kp_rate')).toFixed(2);
+  var shS = d.shShifts;
+  var kpS = d.kpShifts;
+  document.getElementById('dynSubtitle').innerHTML =
+    'Sutter Health &mdash; ' + shS + ' PM Shift' + (shS !== 1 ? 's' : '') +
+    '/Wk @ $' + shF + '/hr &nbsp;|&nbsp; ' +
+    'Kaiser &mdash; ' + kpS + ' PM Shift' + (kpS !== 1 ? 's' : '') +
+    '/Wk @ $' + kpF + '/hr &nbsp;|&nbsp; 2026&ndash;2055';
+}
+
+/* Build annualized data table */
+var TABLE_DEFS = {
+  'tbl-line':  {
+    cols: ['Year','Total Gross','YoY Gross Change','Total Net','YoY Net Change'],
+    rows: function(d) {
+      return yearLabels.map(function(yr,i){
+        var grossChg = i === 0 ? null : d.tg[i] - d.tg[i-1];
+        var netChg   = i === 0 ? null : d.tn[i] - d.tn[i-1];
+        return [yr, d.tg[i], grossChg, d.tn[i], netChg];
+      });
+    }
+  },
+  'tbl-ret': {
+    cols: ['Year','401(k) Balance','Roth IRA Balance','Combined Total','Total Contributions'],
+    rows: function(d) { return yearLabels.map(function(yr,i){ return [yr, d.k401Cum[i], d.rothCum[i], d.retTot[i], d.retContribCum[i]]; }); }
+  },
+  'tbl-gross': {
+    cols: ['Year','Sutter Gross','Kaiser Gross','Total Gross'],
+    rows: function(d) { return yearLabels.map(function(yr,i){ return [yr, d.gs[i], d.gk[i], d.tg[i]]; }); }
+  },
+  'tbl-net': {
+    cols: ['Year','Sutter Net','Kaiser Net','Total Net'],
+    rows: function(d) { return yearLabels.map(function(yr,i){ return [yr, d.ns[i], d.nk[i], d.tn[i]]; }); }
+  },
+  'tbl-crna-annual': {
+    cols: ['Year','Status Quo Net','CRNA Path Net','YoY Difference'],
+    rows: function(d) {
+      return yearLabels.map(function(yr,i){
+        return [yr, d.tn[i], d.crnaAnnual[i], d.crnaAnnual[i] - d.tn[i]];
+      });
+    }
+  },
+  'tbl-crna-cumul': {
+    cols: ['Year','Status Quo Cumulative','CRNA Path Cumulative','YoY Difference'],
+    rows: function(d) {
+      return yearLabels.map(function(yr,i){
+        return [yr, d.sqCumNet[i], d.crnaCumNet[i], d.crnaCumNet[i] - d.sqCumNet[i]];
+      });
+    }
+  }
+};
+
+/* Column names that should render as YoY change (colored +/-) */
+var YOY_COLS = { 'YoY Gross Change': true, 'YoY Net Change': true,
+                 'YoY Difference': true };
+
+function fmtChange(v) {
+  if (v === null) return '<span style="color:#bbb;">--</span>';
+  var sign  = v >= 0 ? '+' : '';
+  var color = v >= 0 ? '#2a7a2a' : '#b00000';
+  return '<span style="color:' + color + ';font-weight:700;">' + sign + fmt(v) + '</span>';
+}
+
+function buildTable(tableId) {
+  var def  = TABLE_DEFS[tableId];
+  var d    = compute();
+  var rows = def.rows(d);
+  var html = '<table><thead><tr>';
+  def.cols.forEach(function(c) {
+    var isChg = YOY_COLS[c] ? ' style="background:#0d3a6a;"' : '';
+    html += '<th' + isChg + '>' + c + '</th>';
+  });
+  html += '</tr></thead><tbody>';
+  rows.forEach(function(row, ri) {
+    html += '<tr' + (ri % 2 === 1 ? ' class="alt"' : '') + '>';
+    row.forEach(function(v, j) {
+      var colName = def.cols[j];
+      if (j === 0) {
+        html += '<td>' + v + '</td>';
+      } else if (YOY_COLS[colName]) {
+        html += '<td>' + fmtChange(v) + '</td>';
+      } else {
+        html += '<td>' + fmt(v) + '</td>';
+      }
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById(tableId).innerHTML = html;
+}
+
+/* Expand / collapse a chart panel */
+function toggleExpand(panelId, tableId, gridId) {
+  var panel    = document.getElementById(panelId);
+  var grid     = document.getElementById(gridId);
+  var tblEl    = document.getElementById(tableId);
+  var hintId   = 'hint-' + panelId.replace('panel-','');
+  var hintEl   = document.getElementById(hintId);
+  var expanded = panel.classList.contains('expanded');
+
+  /* Reset all panels in this grid */
+  grid.querySelectorAll('.panel').forEach(function(p) {
+    p.classList.remove('expanded','hidden');
+  });
+  grid.querySelectorAll('.data-table').forEach(function(t) {
+    t.style.display = 'none';
+  });
+  grid.querySelectorAll('.expand-hint').forEach(function(h) {
+    h.innerHTML = '&#9654; click to expand';
+  });
+
+  if (!expanded) {
+    panel.classList.add('expanded');
+    grid.querySelectorAll('.panel').forEach(function(p) {
+      if (p !== panel) p.classList.add('hidden');
+    });
+    tblEl.style.display = 'block';
+    buildTable(tableId);
+    if (hintEl) hintEl.innerHTML = '&#9660; click to minimize';
+  }
+
+  /* Force Chart.js to re-measure after the browser has repainted the layout */
+  requestAnimationFrame(function() {
+    requestAnimationFrame(function() {
+      lineChart.resize();
+      retChart.resize();
+      barGrossChart.resize();
+      barNetChart.resize();
+      crnaAnnualChart.resize();
+      crnaCumulChart.resize();
+    });
+  });
+}
+
+/* Tab switching */
+function switchTab(name, btn) {
+  /* Hide all tab panels */
+  ['tab-income','tab-retirement','tab-crna'].forEach(function(id) {
+    document.getElementById(id).classList.remove('active');
+  });
+  /* Deactivate all buttons */
+  document.querySelectorAll('.tab-btn').forEach(function(b) {
+    b.classList.remove('active');
+  });
+  /* Show selected panel and activate button */
+  document.getElementById('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  /* Resize charts in the newly visible tab after layout paints */
+  requestAnimationFrame(function() {
+    requestAnimationFrame(function() {
+      if (name === 'income') {
+        lineChart.resize(); barGrossChart.resize(); barNetChart.resize();
+      } else if (name === 'retirement') {
+        retChart.resize();
+      } else if (name === 'crna') {
+        crnaAnnualChart.resize(); crnaCumulChart.resize();
+      }
+    });
+  });
+}
+
+/* Wire rate auto-calc */
+wireSutterRate();
+wireRate('kp_base', 'kp_diff', 'kp_rate');
+
+/* Wire remaining inputs */
+var otherInputs = ['sh_shifts', 'kp_shifts', 'growth', 'weeks', 'sh_tax', 'kp_tax',
+                   'k401_max', 'roth_max', 'ret_return', 'ret_growth',
+                   'crna_start', 'crna_duration', 'crna_tuition', 'crna_salary', 'crna_tax',
+                   'crna_living_debt', 'crna_loan_rate', 'crna_loan_years',
+                   'crna_moonlight', 'crna_moonlight_tax', 'crna_moonlight_years',
+                   'crna_salary_low', 'crna_salary_high'];
+otherInputs.forEach(function(id) {
+  document.getElementById(id).addEventListener('input', refresh);
+});
+
+/* Initial render */
+refresh();
+</script>
+</body>
+</html>
